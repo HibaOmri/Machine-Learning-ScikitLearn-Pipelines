@@ -1,13 +1,5 @@
 # Projet de Fin de Module - Machine Learning Scikit-Learn Pipelines
 
-Ce projet a ete realise dans le cadre du module "Exploration de donnees" a l'Ecole Marocaine des Sciences de l'Ingenieur (EMSI) pour l'annee universitaire 2025-2026.
-
-## Informations Generales
-
-* **Auteur** : Hiba Omri
-* **Filiere** : 4eme IADC (Ingenierie Analytique des Donnees et Calcul)
-* **Encadrant / Sous la direction de** : Mohamed MESTARI
-* **Module** : Exploration de donnees
 
 ## Description du Projet
 
