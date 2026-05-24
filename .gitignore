@@ -1,0 +1,17 @@
+# Python cache and checkpoints
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# LaTeX compilation auxiliary files
+*.aux
+*.log
+*.toc
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*~
+
+# Ignore compiled PDF if generated locally (user compiles in Overleaf)
+Rapport_Academique.pdf
