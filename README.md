@@ -1,5 +1,3 @@
-# Projet de Fin de Module - Machine Learning Scikit-Learn Pipelines
-
 
 ## Description du Projet
 
