@@ -1,0 +1,314 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.5cm,
+    right=2.5cm
+}
+
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+
+\lstdefinestyle{mystyle}{
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=4,
+    frame=tb,                        % Lignes de bordure en haut et en bas uniquement
+    rulecolor=\color{codegray}
+}
+\lstset{style=mystyle}
+
+\begin{document}
+
+
+\begin{titlepage}
+    \begin{flushleft}
+        \includegraphics[height=2.2cm]{figures/emsi.png}
+    \end{flushleft}
+    
+    \vspace{2.5cm}
+    
+    \begin{center}
+        \rule{\linewidth}{0.5mm} \\[0.4cm]
+        {\Huge \textbf{Projet de Fin de Module}} \\[0.4cm]
+        \rule{\linewidth}{0.5mm} \\[0.8cm]
+        {\large \textit{Prétraitement, représentation, modélisation et analyse des données avec scikit-learn}} \\[1.5cm]
+        
+        {\Large \textbf{Module : Exploration de données}} \\[2cm]
+    \end{center}
+    
+    \vspace{3.5cm}
+    
+    \noindent
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushleft} \large
+            \textbf{Réalisé par :}\\
+            Hiba Omri \\
+            Filière : 4\textsuperscript{ème} IADC
+        \end{flushleft}
+    \end{minipage}
+    \begin{minipage}{0.5\textwidth}
+        \begin{flushright} \large
+            \textbf{Sous la direction de :}\\
+            Mohamed MESTARI
+        \end{flushright}
+    \end{minipage}
+    
+    \vfill
+    
+    \begin{center}
+        {\large Année universitaire 2025-2026}
+    \end{center}
+\end{titlepage}
+
+\newpage
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+
+\section{Introduction Générale}
+Ce projet a pour objectif de concevoir et d'évaluer des chaînes de traitement de données (pipelines) complètes en utilisant l'écosystème \texttt{scikit-learn}. L'enjeu principal est d'appliquer une démarche méthodologique rigoureuse, notamment en évitant les risques de fuite de données (\textit{data leakage}) lors des phases de prétraitement et de validation.
+
+Le travail s'articule ainsi autour de deux études de cas complémentaires. La première partie porte sur des données tabulaires hétérogènes (dataset Titanic) et combine le traitement de valeurs manquantes, la discrétisation et la comparaison de deux modèles de classification (Random Forest et Régression Logistique). La seconde partie est quant à elle dédiée à la classification de textes (dataset 20 Newsgroups) et compare l'impact de différentes méthodes de vectorisation (comptage brut, TF-IDF et hachage).
+Toutes les étapes d'implémentation et d'évaluation sont détaillées et illustrées par des extraits de code issus du notebook \texttt{Projet\_ML\_Notebook.ipynb}.
+
+\section{Partie I : Étude de cas sur données tabulaires (Titanic)}
+
+\subsection{Inspection initiale et exploration}
+Lors de ma première inspection du jeu de données Titanic, j'ai d'abord voulu comprendre avec quoi j'allais travailler. Le tableau de données comporte $1309$ lignes et $14$ colonnes. La variable cible est \texttt{survived}, une variable binaire indiquant si le passager a survécu (1) ou non (0). Il s'agit d'une tâche de classification binaire supervisée où l'objectif est d'apprendre la relation entre les caractéristiques des passagers et leur survie.
+
+J'ai tout de suite remarqué un problème majeur lors de cette première analyse descriptive : certaines colonnes étaient pleines de valeurs manquantes.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/titanic_valeurs_manquantes.png}
+    \caption{Nombre de valeurs manquantes par variable}
+\end{figure}
+
+Comme on peut le voir sur le graphique ci-dessus, la variable \texttt{cabin} manquait pour plus de 1000 passagers, tout comme \texttt{boat} et \texttt{body}. J'ai d'abord pensé à utiliser un \texttt{SimpleImputer}, mais je me suis rendu compte que cela fausserait mon modèle (par exemple, si on a un numéro de canot de sauvetage "boat", c'est qu'on a survécu : c'est une énorme fuite d'information !). J'ai donc décidé de supprimer ces colonnes, ainsi que les variables textuelles \texttt{name} et \texttt{ticket} qui avaient une cardinalité trop forte pour être exploitées simplement.
+
+\begin{lstlisting}[language=Python, caption=Nettoyage des données tabulaires]
+# Nettoyage et Split
+features_to_drop = ['name', 'ticket', 'cabin', 'boat', 'body', 'home.dest']
+X = df.drop(columns=['survived'] + features_to_drop)
+y = df['survived']
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+\end{lstlisting}
+
+Ensuite, j'ai voulu observer la relation entre la classe sociale et la survie :
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/titanic_survie_classe.png}
+    \caption{Survie en fonction de la classe (Pclass)}
+\end{figure}
+
+Ce graphique m'a confortée dans l'idée que la variable \texttt{pclass} devait être traitée avec attention, car elle possède un ordre implicite (1ère classe > 2ème classe > 3ème classe) qui influence fortement la survie.
+
+\subsection{Ma stratégie de prétraitement et de discrétisation}
+Pour que mon modèle soit solide, j'ai mis en place un \texttt{ColumnTransformer}. Voici les choix empiriques que j'ai faits et pourquoi :
+
+\begin{itemize}
+    \item \textbf{Variables numériques (\texttt{age}, \texttt{fare}, \texttt{sibsp}, \texttt{parch}) :} J'ai d'abord essayé d'imputer les valeurs manquantes avec la moyenne. Cependant, en regardant la variable \texttt{fare} (prix du billet), j'ai vu des valeurs aberrantes extrêmement hautes. La moyenne était donc biaisée par ces quelques billets de luxe. J'ai finalement opté pour une \textbf{médiane}. Ensuite, pour le modèle linéaire concurrent (Régression Logistique), j'ai appliqué un \texttt{KBinsDiscretizer} (avec 5 intervalles par quantiles) sur \texttt{age} et \texttt{fare}. Cette discrétisation non-linéaire est essentielle : elle permet au modèle linéaire de capter des comportements non-monotones (comme le fait que les enfants et les personnes âgées soient prioritaires lors du naufrage). Pour le Random Forest (modèle non-linéaire natif), un simple \texttt{StandardScaler} a été appliqué.
+    \item \textbf{Variables nominales (\texttt{sex}, \texttt{embarked}) :} N'ayant pas d'ordre logique, j'ai utilisé un \textbf{OneHotEncoder}. Les valeurs manquantes sont imputées par la modalité la plus fréquente.
+    \item \textbf{Variable ordinale (\texttt{pclass}) :} L'ordre compte. J'ai appliqué un \textbf{OrdinalEncoder} en spécifiant explicitement les catégories \texttt{[[1, 2, 3]]} afin d'assurer un encodage cohérent avec l'ordre réel des classes.
+\end{itemize}
+
+J'ai tout encapsulé dans des \texttt{Pipeline}s distincts. C'était crucial pour moi : si j'avais imputé ou mis à l'échelle avant de diviser mon jeu de données avec \texttt{train\_test\_split}, la moyenne ou les quantiles de mon jeu de test auraient "fuité" dans mon jeu d'entraînement. En utilisant le Pipeline, je m'assure que le \texttt{fit()} ne s'applique que sur les plis d'entraînement !
+
+\begin{lstlisting}[language=Python, caption=Configuration des ColumnTransformers et des Pipelines]
+# ColumnTransformer pour Random Forest
+preprocessor_rf = ColumnTransformer(
+    transformers=[
+        ('num', numeric_transformer, numeric_features),
+        ('nom', nominal_transformer, nominal_features),
+        ('ord', ordinal_transformer, ordinal_features)
+    ])
+
+# ColumnTransformer pour Reg. Logistique (avec discretisation)
+preprocessor_lr = ColumnTransformer(
+    transformers=[
+        ('num_scaled', numeric_transformer, scaled_features),
+        ('num_disc', discretizer_transformer, discretized_features),
+        ('nom', nominal_transformer, nominal_features),
+        ('ord', ordinal_transformer, ordinal_features)
+    ])
+
+pipeline_rf = Pipeline(steps=[
+    ('preprocessor', preprocessor_rf),
+    ('classifier', RandomForestClassifier(random_state=42))
+])
+
+pipeline_lr = Pipeline(steps=[
+    ('preprocessor', preprocessor_lr),
+    ('classifier', LogisticRegression(random_state=42, max_iter=1000))
+])
+\end{lstlisting}
+
+\subsection{Validation et Interprétation}
+J'ai lancé une validation croisée avec \texttt{GridSearchCV} pour optimiser mes modèles. Pour le Random Forest, l'optimisation a porté sur le nombre d'arbres (100 et 200) et sur la profondeur maximale (5, 10, sans limite). Le meilleur modèle s'est arrêté sur \texttt{max\_depth=5} et \texttt{n\_estimators=200}, atteignant une accuracy de \textbf{85,11\%} sur le jeu de test. De son côté, la Régression Logistique (avec discrétisation préalable) a été entraînée en faisant varier la force de la régularisation $C$ (0,01, 0,1, 1,0, 10,0). C'est la valeur \texttt{C=0.1} qui a fourni les meilleures performances, avec une accuracy finale de \textbf{81,68\%} sur le jeu de test.
+
+La comparaison montre que le Random Forest surclasse la Régression Logistique de près de 3,4\%. Cependant, la performance de la Régression Logistique reste très honorable grâce à la discrétisation des variables \texttt{age} et \texttt{fare}, qui a permis de linéariser la frontière de décision pour ce classifieur linéaire. Le choix entre ces modèles dépend d'un arbitrage entre performance pure (Random Forest) et interprétabilité directe des coefficients (Régression Logistique).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/titanic_eval.png}
+    \caption{Matrices de confusion des deux modèles et comparaison de leurs courbes ROC}
+\end{figure}
+
+Comme illustré par les courbes ROC superposées, le Random Forest présente une aire sous la courbe (AUC) légèrement supérieure. La comparaison d'accuracy globale est également consignée dans la figure ci-dessous.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{figures/titanic_model_comparison.png}
+    \caption{Comparaison de l'accuracy globale sur le test set}
+\end{figure}
+
+Enfin, j'ai voulu savoir \textit{pourquoi} mon modèle final (Random Forest) prenait ces décisions. Au lieu d'utiliser l'importance native basée sur l'impureté de Gini (qui favorise injustement les variables continues), j'ai calculé l'\textbf{importance par permutation} :
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/titanic_importance.png}
+    \caption{Importance par permutation du Random Forest}
+\end{figure}
+
+Le résultat est sans appel : le sexe, la classe (\texttt{pclass}) et le prix du billet (\texttt{fare}) sont les variables déterminantes pour la prédiction de survie, ce qui valide scientifiquement les intuitions acquises lors de la phase d'exploration initiale.
+
+
+
+\section{Partie II : Étude de cas sur données textuelles (20 Newsgroups)}
+
+\subsection{Présentation du corpus et difficultés}
+Dans cette seconde partie, j'ai travaillé sur la classification de textes bruts issus du corpus \texttt{20 Newsgroups}. Il s'agit d'une classification multiclasse (4 classes retenues : \texttt{alt.atheism}, \texttt{soc.religion.christian}, \texttt{comp.graphics}, \texttt{sci.med}). Les documents manipulés sont des courriels et des messages de forums Usenet. Cette tâche présente plusieurs difficultés caractéristiques du traitement de texte naturel : la présence importante de bruit textuel (caractères spéciaux, balises, signatures), la très grande dimension de l'espace de vocabulaire, la présence de mots vides (stop words) très fréquents mais sans valeur sémantique, ainsi que le risque de redondances.
+
+Un piège majeur m'attendait particulièrement ici : la fuite de données textuelle sémantique. J'ai fait très attention à utiliser l'argument \texttt{remove=('headers', 'footers', 'quotes')} lors du chargement.
+
+\begin{lstlisting}[language=Python, caption=Chargement sécurisé du texte]
+data_train = fetch_20newsgroups(
+    subset='train', 
+    categories=categories, 
+    remove=('headers', 'footers', 'quotes'), 
+    random_state=42
+)
+\end{lstlisting}
+Si je ne l'avais pas fait, le modèle aurait simplement appris à repérer des adresses email ou des signatures (footers) pour classer les textes, ce qui n'a aucun intérêt sémantique.
+
+\subsection{La construction de mon espace vectoriel}
+Un texte brut est inutilisable pour un classifieur de \texttt{scikit-learn}. J'ai d'abord dû le transformer en matrice numérique. 
+
+J'ai d'abord testé un \textbf{CountVectorizer} (le sac de mots classique). Mais j'ai vite compris ses limites : les mots les plus fréquents de la langue anglaise (le bruit) risquaient de dominer mon espace, et la représentation (très creuse) donnait autant de poids au mot "and" qu'au mot "graphic".
+
+J'ai ensuite implémenté un second pipeline utilisant le \textbf{TfidfVectorizer}. L'avantage du TF-IDF est qu'il pénalise les mots qui apparaissent partout et valorise les mots très spécifiques à un document. J'ai aussi ajouté des bigrammes (\texttt{ngram\_range=(1, 2)}) pour capturer de petits contextes.
+
+Enfin, j'ai implémenté un troisième pipeline basé sur le \textbf{HashingVectorizer}. Ce vectoriseur utilise l'astuce de hachage (*hashing trick*) pour projeter directement les mots dans un espace de taille fixe (ici, 5000 caractéristiques). C'est une méthode extrêmement intéressante : elle ne nécessite aucun dictionnaire de vocabulaire en mémoire (idéal pour le traitement de flux en temps réel ou le streaming de gros volumes) et est entièrement sans état (*stateless*). En revanche, son principal inconvénient est l'impossibilité de reconstruire le vocabulaire inverse (on perd l'interprétabilité des caractéristiques) et le risque théorique de collisions de hash. Pour l'utiliser avec un classifieur \texttt{MultinomialNB}, j'ai dû fixer \texttt{alternate\_sign=False} afin de garantir des entrées positives.
+
+\begin{lstlisting}[language=Python, caption=Création des pipelines de vectorisation textuelle]
+# 1. Pipeline de comptage brut (Sac de mots)
+pipe_count = Pipeline([
+    ('vect', CountVectorizer(stop_words='english', max_features=5000)),
+    ('clf', MultinomialNB())
+])
+
+# 2. Pipeline TF-IDF avec N-grammes
+pipe_tfidf = Pipeline([
+    ('vect', TfidfVectorizer(stop_words='english', ngram_range=(1, 2), max_features=5000)),
+    ('clf', MultinomialNB())
+])
+
+# 3. Pipeline Hashing Vectorizer (stateless)
+pipe_hashing = Pipeline([
+    ('vect', HashingVectorizer(stop_words='english', alternate_sign=False, n_features=5000)),
+    ('clf', MultinomialNB())
+])
+
+J'ai choisi le classifieur \texttt{MultinomialNB} (Naive Bayes Multinomial) pour tous les pipelines. Ce choix se justifie car ce modèle bayésien est historiquement très performant sur les données textuelles représentées sous forme de fréquences de mots. Il est extrêmement rapide à entraîner, gère nativement les représentations très creuses et à haute dimensionnalité, et sert de référence robuste pour évaluer l'apport des différentes représentations.
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/newsgroups_accuracy_comparison.png}
+    \caption{Comparaison des stratégies de vectorisation textuelle}
+\end{figure}
+
+Les résultats expérimentaux montrent que le \textbf{CountVectorizer} obtient une accuracy de \textbf{81,8\%}, le \textbf{TF-IDF} obtient \textbf{78,9\%}, et le \textbf{HashingVectorizer} atteint \textbf{73,3\%}. 
+
+Le fait que le CountVectorizer dépasse légèrement le TF-IDF dans ce contexte précis s'explique par la nature de Naive Bayes : ce classifieur repose sur l'hypothèse forte d'indépendance conditionnelle des variables (qui est violée par l'ajout des bigrammes dans le TF-IDF), ce qui peut introduire un léger surapprentissage. Le Hashing Vectorizer obtient une performance en retrait car il ne bénéficie pas de la pondération dynamique de la fréquence inverse des documents (IDF) mais constitue un excellent choix en termes d'empreinte mémoire et d'extensibilité.
+
+De manière générale, ces matrices de représentation textuelle sont extrêmement \textbf{creuses} (\textit{sparse}). Cette sparsité s'explique mécaniquement : le dictionnaire global construit sur l'ensemble du corpus contient des milliers de termes uniques (ici limité à 5000), mais chaque document individuel n'utilise qu'une infime fraction de ces mots (quelques dizaines ou centaines). La grande majorité des entrées de chaque vecteur document est donc égale à zéro.
+
+\subsection{Analyse critique du meilleur modèle}
+Pour comprendre ce que mon modèle TF-IDF avait réellement appris, j'ai extrait les 15 termes ayant le plus fort score TF-IDF moyen dans ma base :
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/newsgroups_top_words.png}
+    \caption{Termes les plus importants selon le TF-IDF}
+\end{figure}
+
+On y retrouve des mots très significatifs (comme "god", "jesus", "graphics", "image"). C'est une excellente nouvelle : cela prouve que le modèle s'est focalisé sur le vrai sens du texte.
+
+Toutefois, mon modèle fait encore des erreurs :
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/newsgroups_confusion.png}
+    \caption{Matrice de Confusion (TF-IDF + MultinomialNB)}
+\end{figure}
+
+Mon modèle sépare parfaitement la médecine et l'informatique graphique. En revanche, j'ai observé une petite confusion entre \texttt{alt.atheism} et \texttt{soc.religion.christian}. En y réfléchissant, c'est tout à fait logique : les athées et les chrétiens débattent sur des forums utilisant exactement le même vocabulaire (Dieu, église, croyance). L'approche TF-IDF (sans analyse sémantique profonde) peine donc à les différencier sur la seule base du vocabulaire partagé.
+
+
+
+\section{Conclusion et Perspectives}
+
+\subsection{Synthèse du projet}
+Au fil de ce projet, j'ai compris à quel point l'étape de prétraitement est le cœur de la Data Science. Sur des données tabulaires, j'ai appris qu'il ne faut pas appliquer des transformations à l'aveugle : chaque variable (nominale, ordinale, continue) dicte le choix de l'imputation et de l'encodage. Le \texttt{Pipeline} s'est avéré être un outil redoutable pour éviter le data leakage et sécuriser ma démarche. Sur des données textuelles, le passage d'un texte brut à une matrice via TF-IDF a démontré mathématiquement que la rareté d'un terme fait sa richesse. L'analyse de mes erreurs à la fin m'a surtout rappelé qu'un modèle n'est qu'un reflet statistique des données, avec ses forces et ses limites contextuelles.
+
+\subsection{Difficultés rencontrées}
+Lors de la réalisation de ce projet, j'ai été confrontée à plusieurs difficultés méthodologiques et techniques :
+\begin{itemize}
+    \item \textbf{Fuite de données sémantique (Data Leakage) :} L'identification et le traitement des variables d'échappement comme \texttt{boat} et \texttt{body} sur le Titanic ont requis une attention particulière, car leur inclusion dans le modèle aurait gonflé artificiellement l'accuracy alors qu'elles sont indisponibles lors d'une prédiction à froid. De même, pour les données textuelles, il a fallu nettoyer rigoureusement les métadonnées (headers, footers, quotes) pour éviter que le modèle n'apprenne des signatures de courriels au lieu d'un contexte thématique.
+    \item \textbf{Distribution asymétrique et valeurs aberrantes :} La variable \texttt{fare} présentait une distribution très étalée à droite avec des valeurs extrêmes. L'imputation classique par la moyenne aurait biaisé l'estimation centrale, d'où la nécessité de passer à une médiane.
+    \item \textbf{Linéarisation pour le modèle linéaire :} Permettre à la Régression Logistique de capter les comportements non-linéaires de l'âge (priorité aux enfants et personnes âgées) a nécessité l'implémentation de la discrétisation par quantiles, une étape plus complexe que le simple scaling appliqué au Random Forest.
+    \item \textbf{Confusion thématique fine :} Séparer les classes sémantiquement proches (\texttt{alt.atheism} et \texttt{soc.religion.christian}) a posé des limites au modèle TF-IDF combiné à Naive Bayes, en raison d'un vocabulaire hautement partagé, montrant le besoin futur de représentations vectorielles denses (embeddings) ou d'analyses contextuelles profondes.
+\end{itemize}
+
+\subsection{Perspectives méthodologiques}
+Pour prolonger ce travail, plusieurs perspectives peuvent être envisagées en s'appuyant sur les notions abordées en cours :
+\begin{itemize}
+    \item \textbf{Amélioration de l'imputation :} Au lieu d'une simple imputation univariée par la médiane, j'aurais pu tester des approches multivariées plus avancées telles que le \texttt{KNNImputer} (qui impute en fonction des plus proches voisins) ou l'\texttt{IterativeImputer} (qui modélise chaque variable manquante comme une fonction des autres). L'intégration d'un \texttt{MissingIndicator} permettrait également d'indiquer au modèle si la donnée était manquante à l'origine, capturant ainsi un éventuel signal informatif lié à l'absence de donnée.
+    \item \textbf{Inspection plus approfondie du modèle :} Au-delà de l'importance par permutation, l'utilisation de graphiques de dépendance partielle (\textit{Partial Dependence Plots - PDP}) et de courbes d'attente conditionnelle individuelle (\textit{Individual Conditional Expectation - ICE}) permettrait d'analyser la relation fonctionnelle (linéaire, non-linéaire ou à seuils) apprise par le modèle entre la probabilité de survie et des variables continues comme l'\texttt{age} ou le \texttt{fare}, tant au niveau global qu'individuel.
+\end{itemize}
+
+\end{document}
