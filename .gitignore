@@ -13,5 +13,6 @@ __pycache__/
 *.fdb_latexmk
 *~
 
-# Ignore compiled PDF if generated locally (user compiles in Overleaf)
+# Ignore compiled PDF and source LaTeX report
 Rapport_Academique.pdf
+Rapport_Academique.tex
